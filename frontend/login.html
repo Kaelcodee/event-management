@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMS | Login & Register</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script>
+        if (localStorage.getItem('currentUser')) {
+            window.location.href = 'index.html';
+        }
+    </script>
+</head>
+
+<body class="auth-body">
+    <div class="auth-container">
+        <div class="auth-header">
+            <h2>EMS<span>Portal</span></h2>
+            <p>Manage your events seamlessly.</p>
+        </div>
+
+        <form id="login-form" class="auth-form active">
+            <h3>Welcome Back</h3>
+            <div class="input-group">
+                <label for="login-email">Email Address</label>
+                <input type="email" id="login-email" required placeholder="admin@example.com">
+            </div>
+            <div class="input-group">
+                <label for="login-password">Password</label>
+                <input type="password" id="login-password" required placeholder="Enter password">
+            </div>
+            <button type="submit" class="btn-primary w-100">Log In</button>
+            <p class="toggle-text">Don't have an account? <span onclick="toggleAuth()">Register here</span></p>
+        </form>
+
+        <form id="register-form" class="auth-form hidden">
+            <h3>Create an Account</h3>
+            <div class="input-group">
+                <label for="reg-name">Full Name</label>
+                <input type="text" id="reg-name" required placeholder="John Doe">
+            </div>
+            <div class="input-group">
+                <label for="reg-student-id">Student ID</label>
+                <input type="text" id="reg-student-id" required placeholder="2024-12345">
+            </div>
+            <div class="input-group">
+                <label for="reg-email">Email Address</label>
+                <input type="email" id="reg-email" required placeholder="john@example.com">
+            </div>
+            <div class="input-group">
+                <label for="reg-password">Password</label>
+                <input type="password" id="reg-password" required placeholder="Create password">
+            </div>
+            <div class="input-group">
+                <label for="reg-role">Account Type</label>
+                <select id="reg-role" class="role-select">
+                    <option value="ATTENDEE">Participant (Join Events)</option>
+                    <option value="ORGANIZER">Event Organizer (Create Events)</option>
+                </select>
+            </div>
+            <button type="submit" class="btn-primary w-100">Register</button>
+            <p class="toggle-text">Already have an account? <span onclick="toggleAuth()">Log in</span></p>
+        </form>
+
+        <form id="verify-form" class="auth-form hidden">
+            <h3>Verify Your Email</h3>
+            <p style="color: #4A5568; margin-bottom: 1rem;">A 6-digit code was sent to your email. Enter it below to activate your account.</p>
+            <div class="input-group">
+                <label for="verify-email">Email Address</label>
+                <input type="email" id="verify-email" required placeholder="john@example.com">
+            </div>
+            <div class="input-group">
+                <label for="verify-code">Verification Code</label>
+                <input type="text" id="verify-code" required placeholder="123456" maxlength="6">
+            </div>
+            <button type="submit" class="btn-primary w-100">Verify Email</button>
+            <button type="button" class="btn-outline w-100" style="margin-top: 0.75rem;" onclick="resendVerificationCode()">Resend Code</button>
+            <p class="toggle-text">Already verified? <span onclick="showLoginFromVerify()">Log in</span></p>
+        </form>
+
+        <div id="auth-message" class="message-box"></div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        function toggleAuth() {
+            const loginForm = document.getElementById('login-form');
+            const registerForm = document.getElementById('register-form');
+            loginForm.classList.toggle('hidden');
+            loginForm.classList.toggle('active');
+            registerForm.classList.toggle('hidden');
+            registerForm.classList.toggle('active');
+            hideVerifyBox();
+            document.getElementById('auth-message').innerText = '';
+        }
+
+        function showVerifyBox(email) {
+            document.getElementById('login-form').classList.add('hidden');
+            document.getElementById('login-form').classList.remove('active');
+            document.getElementById('register-form').classList.add('hidden');
+            document.getElementById('register-form').classList.remove('active');
+            const verifyForm = document.getElementById('verify-form');
+            verifyForm.classList.remove('hidden');
+            verifyForm.classList.add('active');
+            document.getElementById('verify-email').value = email || '';
+            document.getElementById('auth-message').innerText = '';
+        }
+
+        function hideVerifyBox() {
+            const verifyForm = document.getElementById('verify-form');
+            if (verifyForm) {
+                verifyForm.classList.add('hidden');
+                verifyForm.classList.remove('active');
+            }
+        }
+
+        function showLoginFromVerify() {
+            const loginForm = document.getElementById('login-form');
+            const verifyForm = document.getElementById('verify-form');
+            loginForm.classList.remove('hidden');
+            loginForm.classList.add('active');
+            verifyForm.classList.add('hidden');
+            verifyForm.classList.remove('active');
+            document.getElementById('auth-message').innerText = '';
+        }
+
+        const msgBox = document.getElementById('auth-message');
+
+        const loginForm = document.getElementById('login-form');
+        if (loginForm) {
+            loginForm.addEventListener('submit', async(e) => {
+                e.preventDefault();
+                const email = document.getElementById('login-email').value;
+                const password = document.getElementById('login-password').value;
+
+                try {
+                    const response = await apiLogin(email, password);
+                    if (response.ok) {
+                        const user = await response.json();
+                        localStorage.setItem('currentUser', JSON.stringify(user));
+                        window.location.href = 'index.html';
+                        return;
+                    }
+                    const text = await response.text();
+                    if (response.status === 403) {
+                        msgBox.innerHTML = `<span style='color: #e53e3e;'>${text}</span>`;
+                        showVerifyBox(email);
+                    } else {
+                        msgBox.innerHTML = "<span style='color: #e53e3e;'>Invalid email or password.</span>";
+                    }
+                } catch (err) {
+                    console.error('Login failed:', err);
+                    msgBox.innerHTML = "<span style='color: #e53e3e;'>Server error. Is the backend running?</span>";
+                }
+            });
+        }
+
+        const registerForm = document.getElementById('register-form');
+        if (registerForm) {
+            registerForm.addEventListener('submit', async(e) => {
+                e.preventDefault();
+                const userData = {
+                    fullName: document.getElementById('reg-name').value,
+                    studentId: document.getElementById('reg-student-id').value,
+                    email: document.getElementById('reg-email').value,
+                    password: document.getElementById('reg-password').value,
+                    role: document.getElementById('reg-role').value
+                };
+
+                try {
+                    const response = await apiRegister(userData);
+                    if (response.ok) {
+                        const payload = await response.json();
+                        msgBox.innerHTML = `<span style='color: #38a169;'>Registration successful. A verification code has been emailed to you.</span>`;
+                        showVerifyBox(payload.email);
+                    } else {
+                        const errText = await response.text();
+                        msgBox.innerHTML = `<span style='color: #e53e3e;'>Registration failed: ${errText}</span>`;
+                    }
+                } catch (err) {
+                    console.error('Registration failed:', err);
+                    msgBox.innerHTML = "<span style='color: #e53e3e;'>Server error. Could not register.</span>";
+                }
+            });
+        }
+
+        const verifyForm = document.getElementById('verify-form');
+        if (verifyForm) {
+            verifyForm.addEventListener('submit', async(e) => {
+                e.preventDefault();
+                const email = document.getElementById('verify-email').value;
+                const code = document.getElementById('verify-code').value;
+
+                try {
+                    const response = await apiVerifyEmail(email, code);
+                    if (response.ok) {
+                        msgBox.innerHTML = "<span style='color: #38a169;'>Email verified successfully. You may now log in.</span>";
+                        showLoginFromVerify();
+                    } else {
+                        const errText = await response.text();
+                        msgBox.innerHTML = `<span style='color: #e53e3e;'>Verification failed: ${errText}</span>`;
+                    }
+                } catch (err) {
+                    console.error('Verification failed:', err);
+                    msgBox.innerHTML = "<span style='color: #e53e3e;'>Server error. Could not verify email.</span>";
+                }
+            });
+        }
+
+        async function resendVerificationCode() {
+            const email = document.getElementById('verify-email').value;
+            if (!email) {
+                msgBox.innerHTML = "<span style='color: #e53e3e;'>Enter your email to resend the code.</span>";
+                return;
+            }
+            try {
+                const response = await apiResendVerification(email);
+                if (response.ok) {
+                    const payload = await response.json();
+                    msgBox.innerHTML = `<span style='color: #38a169;'>Verification code resent. Code: <strong>${payload.verificationCode}</strong></span>`;
+                    const verifyCodeInput = document.getElementById('verify-code');
+                    if (verifyCodeInput) {
+                        verifyCodeInput.value = payload.verificationCode;
+                    }
+                } else {
+                    const errText = await response.text();
+                    msgBox.innerHTML = `<span style='color: #e53e3e;'>Resend failed: ${errText}</span>`;
+                }
+            } catch (err) {
+                console.error('Resend failed:', err);
+                msgBox.innerHTML = "<span style='color: #e53e3e;'>Server error. Could not resend code.</span>";
+            }
+        }
+    </script>
+</body>
+
+</html>

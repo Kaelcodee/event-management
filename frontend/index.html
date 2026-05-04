@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMS Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+
+<body>
+    <aside id="sidebar" class="sidebar">
+        <div class="logo">
+            <h2>EMS<span>Portal</span></h2>
+        </div>
+        <ul id="sidebar-menu">
+            <li id="menu-dashboard" class="active" onclick="showSection('dashboard')">Dashboard</li>
+            <li id="menu-manage" class="organizer-only hidden" onclick="showSection('manage')">Manage Events</li>
+            <li id="menu-registrations" class="organizer-only hidden" onclick="showSection('registrations')">Attendee List</li>
+            <li id="menu-tickets" class="attendee-only hidden" onclick="showSection('tickets')">My Tickets</li>
+        </ul>
+        <button class="btn-outline w-100" onclick="logout()">Log Out</button>
+    </aside>
+    <div id="sidebarOverlay" class="sidebar-overlay hidden" onclick="toggleSidebar(false)"></div>
+
+    <main id="mainContent" class="main-content">
+        <header class="page-header">
+            <div class="header-left">
+                <div>
+                    <h1 class="page-title">Dashboard</h1>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button class="btn-outline" onclick="openHelpModal()">Quick Guide</button>
+                <button id="create-event-btn" class="btn-primary organizer-only hidden" onclick="openModal()">+ Create Event</button>
+            </div>
+        </header>
+
+        <section id="dashboard-section">
+            <h2 style="margin-bottom: 1rem;">All Upcoming Events (<span id="total-events">0</span>)</h2>
+            <div id="events-grid" class="grid-container"></div>
+        </section>
+
+        <section id="manage-section" class="hidden">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>Manage Your Events</h2>
+                <button id="toggle-archive-btn" class="btn-outline" onclick="toggleArchiveView()">View Archive</button>
+            </div>
+
+            <div id="active-manage-container">
+                <div id="manage-grid" class="grid-container"></div>
+            </div>
+
+            <div id="archive-manage-container" class="hidden">
+                <h3 style="color: var(--accent-red); margin-bottom: 1rem;">Cancelled / Archived Events</h3>
+                <div id="archive-grid" class="grid-container"></div>
+            </div>
+        </section>
+
+        <section id="registrations-section" class="hidden">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <h2>Registered Attendees</h2>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn-outline" onclick="toggleQrScanner()">QR Scanner</button>
+                    <button class="btn-outline" onclick="exportAttendanceExcel()">Export Excel</button>
+                </div>
+            </div>
+
+            <div id="attendance-summary-grid" class="stats-grid" style="margin-top: 1rem;">
+                <div class="stat-card">
+                    <h3>Total Registered</h3>
+                    <p id="summary-total">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Checked In</h3>
+                    <p id="summary-checked">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Late Arrivals</h3>
+                    <p id="summary-late">0</p>
+                </div>
+                <div class="stat-card">
+                    <h3>Absent</h3>
+                    <p id="summary-absent">0</p>
+                </div>
+            </div>
+
+            <div id="scanner-container" class="hidden" style="margin-top: 1rem; background: #fff; border-radius: 8px; padding: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <strong>Camera Scanner</strong>
+                    <button class="btn-outline" onclick="stopQrScanner()">Stop Scanner</button>
+                </div>
+                <div id="qr-reader" style="width: 100%; max-width: 420px;"></div>
+                <div id="scanner-result" style="margin-top: 8px; color: #4A5568;"></div>
+            </div>
+
+            <table class="data-table" style="width: 100%; margin-top: 1rem; text-align: left; border-collapse: collapse;">
+                <thead>
+                    <tr>
+                        <th>Event Name</th>
+                        <th>Attendee Name</th>
+                        <th>Email</th>
+                        <th>Ticket Code</th>
+                        <th>Attendance</th>
+                        <th>Check-in Time</th>
+                        <th>Late</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="registrations-table-body"></tbody>
+            </table>
+        </section>
+
+        <section id="tickets-section" class="hidden">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>My Tickets</h2>
+                <button id="toggle-tickets-btn" class="btn-outline" onclick="toggleTicketArchiveView()">View Cancelled</button>
+            </div>
+
+            <div id="active-tickets-container">
+                <div id="tickets-grid" class="grid-container"></div>
+            </div>
+
+            <div id="archive-tickets-container" class="hidden">
+                <h3 style="color: var(--accent-red); margin-bottom: 1rem;">Cancelled Events</h3>
+                <div id="archive-tickets-grid" class="grid-container"></div>
+            </div>
+        </section>
+    </main>
+
+    <div id="event-modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <h2 style="margin-bottom: 1rem; color: var(--accent-purple);">Create New Event</h2>
+            <form id="create-event-form">
+                <label for="event-title">Event Title</label>
+                <input type="text" id="event-title" required placeholder="Enter event title">
+
+                <label for="event-desc">Description</label>
+                <textarea id="event-desc" rows="3" placeholder="Enter event description"></textarea>
+
+                <label for="event-venue">Venue</label>
+                <input type="text" id="event-venue" placeholder="Enter venue or location">
+
+                <div style="display: flex; gap: 10px;">
+                    <div style="flex: 1;">
+                        <label for="event-type">Event Type</label>
+                        <select id="event-type" required>
+                            <option value="Free">Free Event</option>
+                            <option value="Paid">Paid Event</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1;">
+                        <label for="event-capacity">Capacity</label>
+                        <input type="number" id="event-capacity" required placeholder="Attendees">
+                    </div>
+                </div>
+
+                <div id="create-price-group" style="display: none; margin-top: 1rem;">
+                    <label for="event-price">Ticket Price (PHP)</label>
+                    <input type="number" id="event-price" min="0" step="0.01" value="0">
+                </div>
+
+                <div style="margin-top: 1rem;">
+                    <label for="event-date">Date & Time</label>
+                    <input type="datetime-local" id="event-date" required>
+                </div>
+
+                <button type="submit" class="btn-primary w-100" style="margin-top: 1.5rem;">Create Event</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="edit-modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeEditModal()">&times;</span>
+            <h2 style="margin-bottom: 1rem; color: var(--accent-purple);">Edit Event</h2>
+            <form id="edit-event-form">
+                <input type="hidden" id="edit-event-id">
+                <label for="edit-event-title">Event Title</label>
+                <input type="text" id="edit-event-title" required>
+
+                <label for="edit-event-desc">Description</label>
+                <textarea id="edit-event-desc" rows="3"></textarea>
+
+                <label for="edit-event-venue">Venue</label>
+                <input type="text" id="edit-event-venue" placeholder="Enter venue or location">
+
+                <div style="display: flex; gap: 10px;">
+                    <div style="flex: 1;">
+                        <label for="edit-event-type">Event Type</label>
+                        <select id="edit-event-type" required>
+                            <option value="Free">Free Event</option>
+                            <option value="Paid">Paid Event</option>
+                        </select>
+                    </div>
+                    <div style="flex: 1;">
+                        <label for="edit-event-capacity">Capacity</label>
+                        <input type="number" id="edit-event-capacity" required>
+                    </div>
+                </div>
+
+                <div id="edit-price-group" style="display: none; margin-top: 1rem;">
+                    <label for="edit-event-price">Ticket Price (PHP)</label>
+                    <input type="number" id="edit-event-price" min="0" step="0.01" value="0">
+                </div>
+
+                <div style="margin-top: 1rem;">
+                    <label for="edit-event-date">Date & Time</label>
+                    <input type="datetime-local" id="edit-event-date" required>
+                </div>
+
+                <button type="submit" class="btn-primary w-100" style="margin-top: 1.5rem;">Save Changes</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="detail-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 600px;">
+            <span class="close-btn" onclick="closeDetailModal()">&times;</span>
+            <div id="detail-body"></div>
+        </div>
+    </div>
+
+    <div id="attendee-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 760px;">
+            <span class="close-btn" onclick="closeAttendeeModal()">&times;</span>
+            <h2 style="margin-bottom: 0.5rem; color: var(--accent-purple);">Event Attendees</h2>
+            <p id="attendee-modal-title" style="color: #4A5568; margin-bottom: 1rem;"></p>
+            <input id="attendee-search" type="text" placeholder="Search attendees by name, email, or ticket code" oninput="filterAttendeeList()" style="width:100%; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db; margin-bottom: 1rem;">
+            <div style="overflow-x:auto;">
+                <table class="data-table" style="width: 100%; text-align: left; border-collapse: collapse;">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Ticket Code</th>
+                            <th>Attendance</th>
+                            <th>Checked In</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendee-modal-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 400px; text-align: center;">
+            <h2 id="confirm-title" style="margin-bottom: 1rem;">Are you sure?</h2>
+            <p id="confirm-message" style="margin-bottom: 1.5rem; color: var(--text-secondary);"></p>
+            <div style="display: flex; gap: 10px; justify-content: center;">
+                <button type="button" class="btn-outline w-100" onclick="closeConfirmModal()">Cancel</button>
+                <button id="confirm-action-btn" class="btn-primary w-100">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="feedback-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 420px; text-align: center;">
+            <div id="feedback-icon" style="font-size: 2.4rem; margin-bottom: 0.75rem;">OK</div>
+            <h2 id="feedback-title" style="margin-bottom: 0.5rem;">Success</h2>
+            <p id="feedback-message" style="margin-bottom: 1.5rem; color: var(--text-secondary);"></p>
+            <button class="btn-primary w-100" onclick="closeFeedbackModal()">Close</button>
+        </div>
+    </div>
+
+    <div id="help-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 540px;">
+            <span class="close-btn" onclick="closeHelpModal()">&times;</span>
+            <h2 style="margin-bottom: 0.8rem; color: var(--accent-purple);">Quick Guide</h2>
+            <p style="color: var(--text-secondary); margin-bottom: 1rem;">Use these actions to manage events faster.</p>
+            <ul style="padding-left: 1rem; line-height: 1.8;">
+                <li>Use <strong>QR Scanner</strong> in Attendee List for fast check-ins.</li>
+                <li>Use <strong>Mark Present</strong> for manual attendance.</li>
+                <li>Export reports from <strong>Export Excel</strong>.</li>
+                <li>Attendees can download ticket PDFs from <strong>My Tickets</strong>.</li>
+                <li>Press <strong>Esc</strong> to close open modals quickly.</li>
+            </ul>
+            <button class="btn-primary w-100" style="margin-top: 1rem;" onclick="closeHelpModal()">Got It</button>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/main.js"></script>
+</body>
+
+</html>
